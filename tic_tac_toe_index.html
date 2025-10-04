@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Tic Tac Toe — Simple</title>
+  <style>
+    :root{--bg:#0f1724;--card:#0b1220;--accent:#00d1b2;--muted:#94a3b8}
+    *{box-sizing:border-box;font-family:Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial}
+    body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#071025 0%, #071827 100%);color:#e6eef6}
+    .wrap{width:min(720px,96vw);padding:24px;background:linear-gradient(180deg,rgba(255,255,255,0.02),rgba(255,255,255,0.01));border-radius:12px;box-shadow:0 8px 30px rgba(2,6,23,0.6)}
+    header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+    h1{font-size:20px;margin:0}
+    .controls{display:flex;gap:8px;align-items:center}
+    .btn{background:transparent;border:1px solid rgba(255,255,255,0.06);padding:8px 12px;border-radius:8px;color:inherit;cursor:pointer}
+    .btn:active{transform:translateY(1px)}
+    .sub{color:var(--muted);font-size:13px}
+
+    .board{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:12px;background:linear-gradient(180deg,rgba(255,255,255,0.01),transparent);border-radius:10px}
+    .cell{width:120px;height:120px;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.005));border-radius:8px;font-size:48px;font-weight:700;cursor:pointer;user-select:none;border:1px solid rgba(255,255,255,0.03)}
+    @media (max-width:520px){.cell{width:80px;height:80px;font-size:36px}}
+    .cell.disabled{cursor:default;opacity:0.85}
+    .status{margin-top:12px;display:flex;align-items:center;gap:12px}
+    .winner{padding:8px 12px;border-radius:8px;background:linear-gradient(90deg,#072b2a,#05202a);border:1px solid rgba(0,0,0,0.25)}
+    .small{font-size:13px;color:var(--muted)}
+
+    footer{margin-top:14px;display:flex;justify-content:space-between;align-items:center}
+    .toggle{display:flex;align-items:center;gap:8px}
+    input[type=checkbox]{width:18px;height:18px}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Tic Tac Toe</h1>
+        <div class="sub">Simple game — play vs human or vs CPU (easy AI)</div>
+      </div>
+      <div class="controls">
+        <button id="restartBtn" class="btn">Restart</button>
+        <button id="resetScoreBtn" class="btn">Reset Scores</button>
+      </div>
+    </header>
+
+    <div style="display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap">
+      <div>
+        <div id="board" class="board" aria-label="tic tac toe board"></div>
+        <div class="status">
+          <div id="info" class="small">Turn: <strong id="turnLabel">X</strong></div>
+          <div id="result" class="winner" style="display:none"></div>
+        </div>
+      </div>
+
+      <aside style="min-width:200px;flex:1">
+        <div class="small">Options</div>
+        <div style="margin-top:8px;display:flex;flex-direction:column;gap:8px">
+          <label class="toggle"><input type="checkbox" id="aiToggle"> Play vs CPU (CPU is O)</label>
+          <label class="toggle"><input type="checkbox" id="firstO"> Let CPU start</label>
+          <div class="small">Scores</div>
+          <div style="display:flex;gap:8px;margin-top:6px">
+            <div class="small">X: <strong id="scoreX">0</strong></div>
+            <div class="small">O: <strong id="scoreO">0</strong></div>
+            <div class="small">Draws: <strong id="scoreD">0</strong></div>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <footer>
+      <div class="small">Open this file locally or enable GitHub Pages to host it.</div>
+      <div class="small">Made with ♥</div>
+    </footer>
+  </div>
+
+  <script>
+    // Game state
+    const boardEl = document.getElementById('board');
+    const infoEl = document.getElementById('info');
+    const turnLabel = document.getElementById('turnLabel');
+    const resultEl = document.getElementById('result');
+    const restartBtn = document.getElementById('restartBtn');
+    const resetScoreBtn = document.getElementById('resetScoreBtn');
+    const aiToggle = document.getElementById('aiToggle');
+    const firstOToggle = document.getElementById('firstO');
+    const scoreXEl = document.getElementById('scoreX');
+    const scoreOEl = document.getElementById('scoreO');
+    const scoreDEl = document.getElementById('scoreD');
+
+    let board = Array(9).fill(null);
+    let current = 'X';
+    let isRunning = true;
+    let scores = {X:0,O:0,D:0};
+
+    function renderBoard(){
+      boardEl.innerHTML = '';
+      board.forEach((v,i)=>{
+        const cell = document.createElement('div');
+        cell.className = 'cell' + (v? ' disabled':'');
+        cell.dataset.index = i;
+        cell.textContent = v || '';
+        cell.addEventListener('click', onCellClick);
+        boardEl.appendChild(cell);
+      });
+      turnLabel.textContent = current;
+    }
+
+    function onCellClick(e){
+      const i = Number(e.currentTarget.dataset.index);
+      if(!isRunning || board[i]) return;
+      makeMove(i, current);
+      if(isRunning && aiToggle.checked && current === 'O') {
+        // If AI is set and it's O's turn, run AI move
+        setTimeout(aiMove, 250);
+      }
+    }
+
+    function makeMove(i, player){
+      if(board[i] || !isRunning) return;
+      board[i] = player;
+      renderBoard();
+      const winner = checkWin(board);
+      if(winner){
+        finishGame(winner);
+        return;
+      }
+      if(board.every(Boolean)){
+        finishGame('draw');
+        return;
+      }
+      current = player === 'X' ? 'O' : 'X';
+      turnLabel.textContent = current;
+
+      // If AI enabled and it's AI's turn, trigger
+      if(aiToggle.checked && current === 'O'){
+        setTimeout(aiMove, 200);
+      }
+    }
+
+    function finishGame(winner){
+      isRunning = false;
+      if(winner === 'draw'){
+        resultEl.style.display = 'block';
+        resultEl.textContent = 'Draw — No winner';
+        scores.D += 1;
+      } else {
+        resultEl.style.display = 'block';
+        resultEl.textContent = winner + ' wins!';
+        scores[winner] += 1;
+      }
+      updateScores();
+    }
+
+    function checkWin(b){
+      const lines = [
+        [0,1,2],[3,4,5],[6,7,8],
+        [0,3,6],[1,4,7],[2,5,8],
+        [0,4,8],[2,4,6]
+      ];
+      for(const [a,b1,c] of lines){
+        if(b[a] && b[a] === b[b1] && b[a] === b[c]) return b[a];
+      }
+      return null;
+    }
+
+    function aiMove(){
+      if(!isRunning) return;
+      // Simple AI: try to win, then block, then fork-block, then center, then random
+      const best = findBestMove(board.slice(), 'O');
+      makeMove(best, 'O');
+    }
+
+    function findBestMove(b, player){
+      // Try immediate win
+      for(let i=0;i<9;i++){
+        if(!b[i]){
+          b[i]=player;
+          if(checkWin(b)===player){ b[i]=null; return i; }
+          b[i]=null;
+        }
+      }
+      // Block opponent immediate win
+      const opp = player==='O'?'X':'O';
+      for(let i=0;i<9;i++){
+        if(!b[i]){
+          b[i]=opp;
+          if(checkWin(b)===opp){ b[i]=null; return i; }
+          b[i]=null;
+        }
+      }
+      // Center
+      if(!b[4]) return 4;
+      // Opposite corner
+      const corners=[0,2,6,8];
+      for(const c of corners) if(!b[c]) return c;
+      // Fallback to any empty
+      for(let i=0;i<9;i++) if(!b[i]) return i;
+      return 0;
+    }
+
+    function updateScores(){
+      scoreXEl.textContent = scores.X;
+      scoreOEl.textContent = scores.O;
+      scoreDEl.textContent = scores.D;
+    }
+
+    function restart(){
+      board = Array(9).fill(null);
+      isRunning = true;
+      resultEl.style.display = 'none';
+      // Who starts?
+      if(aiToggle.checked && firstOToggle.checked){
+        current = 'O';
+      } else {
+        current = 'X';
+      }
+      renderBoard();
+      // If CPU starts, make its move
+      if(aiToggle.checked && current === 'O') setTimeout(aiMove, 300);
+    }
+
+    restartBtn.addEventListener('click', restart);
+    resetScoreBtn.addEventListener('click', ()=>{ scores = {X:0,O:0,D:0}; updateScores(); });
+
+    // Init
+    renderBoard();
+    updateScores();
+
+    // Accessibility: keyboard support
+    document.addEventListener('keydown', (e)=>{
+      if(['1','2','3','4','5','6','7','8','9'].includes(e.key)){
+        const idx = Number(e.key)-1;
+        if(!board[idx] && isRunning){ makeMove(idx, current); }
+      }
+    });
+  </script>
+</body>
+</html>
